@@ -1,0 +1,12 @@
+# Topics copied between Gazebo and ROS 2 by ros_gz_bridge.
+# Sensor topics (LiDAR, camera) are added
+#
+# Never bridge /world/assessment_bay/pose/info, /dynamic_pose/info or /model/<object>/pose
+# for the robot's own nodes: those are ground truth and the rules forbid using them.
+
+# Simulation clock: every node uses it when use_sim_time is true
+- ros_topic_name: "/clock"
+  gz_topic_name: "/clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "gz.msgs.Clock"
+  direction: GZ_TO_ROS
