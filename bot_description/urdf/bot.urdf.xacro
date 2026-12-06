@@ -1,0 +1,352 @@
+<?xml version="1.0"?>
+
+<robot name="bot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:include filename="$(find bot_description)/urdf/inertial_macros.xacro"/>
+
+  <!-- ===================== Parameters ===================== -->
+  <!-- Change a number here and the whole robot follows. -->
+
+  <!-- Chassis (the main body) -->
+  <xacro:property name="chassis_length"   value="0.30"/>
+  <xacro:property name="chassis_width"    value="0.28"/>
+  <xacro:property name="chassis_height"   value="0.08"/>
+  <xacro:property name="chassis_mass"     value="3.0"/>
+  <xacro:property name="ground_clearance" value="0.03"/>
+
+  <!-- Drive wheels -->
+  <xacro:property name="wheel_radius" value="0.05"/>
+  <xacro:property name="wheel_width"  value="0.04"/>
+  <xacro:property name="wheel_mass"   value="0.3"/>
+  <!-- Wheel centres sit just outside the chassis sides -->
+  <xacro:property name="wheel_y" value="${chassis_width / 2.0 + wheel_width / 2.0}"/>
+
+  <!-- Casters: sized so they touch the ground at the same level as the wheels -->
+  <xacro:property name="caster_radius" value="0.025"/>
+  <xacro:property name="caster_mass"   value="0.1"/>
+  <xacro:property name="caster_x"      value="0.11"/>
+
+  <!-- V pusher: apex (middle) is set back, the two ends stick forward -->
+  <xacro:property name="pusher_apex_x"    value="0.17"/>   <!-- x of the notch centre -->
+  <xacro:property name="pusher_tip_x"     value="0.23"/>   <!-- x of the two outer ends -->
+  <xacro:property name="pusher_half_span" value="0.20"/>   <!-- y of the outer ends -->
+  <xacro:property name="pusher_thickness" value="0.02"/>
+  <xacro:property name="pusher_bottom_z"  value="0.02"/>   <!-- height above the floor -->
+  <xacro:property name="pusher_top_z"     value="0.16"/>   <!-- below the cylinder's CoM (0.20) -->
+  <xacro:property name="pusher_mass"      value="0.3"/>
+
+  <!-- Derived V geometry: each half is a box from the apex to one outer end -->
+  <xacro:property name="pusher_dx"         value="${pusher_tip_x - pusher_apex_x}"/>
+  <xacro:property name="pusher_half_len"   value="${sqrt(pusher_dx**2 + pusher_half_span**2)}"/>
+  <xacro:property name="pusher_half_angle" value="${atan2(pusher_half_span, pusher_dx)}"/>
+  <xacro:property name="pusher_height"     value="${pusher_top_z - pusher_bottom_z}"/>
+
+  <!-- Arms -->
+  <xacro:property name="arm_length"    value="0.38"/>
+  <xacro:property name="arm_thickness" value="0.02"/>
+  <xacro:property name="arm_bottom_z"  value="0.05"/>    <!-- height above the floor -->
+  <xacro:property name="arm_top_z"     value="0.30"/>    <!-- level with the big sphere's centre -->
+  <xacro:property name="arm_mass"      value="0.2"/>
+  <xacro:property name="arm_hinge_y"   value="${pusher_half_span + 0.005}"/>
+  <xacro:property name="arm_height"    value="${arm_top_z - arm_bottom_z}"/>
+  <xacro:property name="arm_max_angle" value="3.40"/>    <!-- a little past CAGE (3.35) -->
+
+  <!-- Sensors -->
+  <xacro:property name="lidar_radius" value="0.04"/>
+  <xacro:property name="lidar_height" value="0.04"/>
+  <xacro:property name="lidar_z"      value="0.36"/>     <!-- scan plane height above the floor -->
+  <xacro:property name="lidar_mass"   value="0.15"/>
+  <xacro:property name="mast_radius"  value="0.012"/>
+  <xacro:property name="mast_mass"    value="0.1"/>
+  <xacro:property name="camera_z"     value="0.70"/>     <!-- camera height above the floor -->
+  <xacro:property name="camera_pitch" value="0.45"/>     <!-- tilt down, radians (~26 deg) -->
+  <xacro:property name="camera_mass"  value="0.05"/>
+
+  <!-- Low friction on the pusher and arms so objects slide into the centre, not stick -->
+  <xacro:property name="contact_mu" value="0.2"/>
+
+  <!-- Heights above are from the floor; base_link sits at axle height (wheel_radius),
+       so subtract wheel_radius to place things relative to base_link. -->
+  <xacro:property name="chassis_z" value="${ground_clearance + chassis_height / 2.0 - wheel_radius}"/>
+  <xacro:property name="chassis_top_z" value="${ground_clearance + chassis_height}"/>  <!-- from floor -->
+
+  <!-- ===================== Materials (RViz and Gazebo colours) ===================== -->
+  <material name="body_grey"> <color rgba="0.35 0.35 0.40 1.0"/></material>
+  <material name="black">     <color rgba="0.10 0.10 0.10 1.0"/></material>
+  <material name="teal">      <color rgba="0.11 0.62 0.46 1.0"/></material>
+  <material name="orange">    <color rgba="1.00 0.50 0.00 1.0"/></material>
+  <material name="light_grey"><color rgba="0.70 0.70 0.70 1.0"/></material>
+
+  <!-- ===================== base_footprint and base_link ===================== -->
+  <!-- base_footprint is on the floor; base_link is at the wheel axle. -->
+  <link name="base_footprint"/>
+  <link name="base_link"/>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${wheel_radius}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================== Chassis ===================== -->
+  <link name="chassis_link">
+    <visual>
+      <geometry><box size="${chassis_length} ${chassis_width} ${chassis_height}"/></geometry>
+      <material name="body_grey"/>
+    </visual>
+    <collision>
+      <geometry><box size="${chassis_length} ${chassis_width} ${chassis_height}"/></geometry>
+    </collision>
+    <xacro:inertial_box mass="${chassis_mass}" x="${chassis_length}" y="${chassis_width}" z="${chassis_height}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_box>
+  </link>
+
+  <joint name="chassis_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="chassis_link"/>
+    <origin xyz="0 0 ${chassis_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================== Drive wheels (macro used twice) ===================== -->
+  <!-- side: "left" or "right"; reflect: +1 for left, -1 for right -->
+  <xacro:macro name="drive_wheel" params="side reflect">
+    <link name="${side}_wheel_link">
+      <visual>
+        <!-- Cylinders point along z; roll 90 deg so the axle lies along y -->
+        <origin xyz="0 0 0" rpy="${-pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+        <material name="black"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${-pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+      </collision>
+      <xacro:inertial_cylinder mass="${wheel_mass}" length="${wheel_width}" radius="${wheel_radius}">
+        <origin xyz="0 0 0" rpy="${-pi/2} 0 0"/>
+      </xacro:inertial_cylinder>
+    </link>
+
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${side}_wheel_link"/>
+      <origin xyz="0 ${reflect * wheel_y} 0" rpy="0 0 0"/>
+      <!-- Positive rotation about +y drives the robot forward -->
+      <axis xyz="0 1 0"/>
+    </joint>
+
+    <!-- High grip on the drive wheels -->
+    <gazebo reference="${side}_wheel_link">
+      <mu1>1.0</mu1>
+      <mu2>1.0</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:drive_wheel side="left"  reflect="1"/>
+  <xacro:drive_wheel side="right" reflect="-1"/>
+
+  <!-- ===================== Casters (macro used twice) ===================== -->
+  <!-- Frictionless spheres: simpler and steadier in simulation than swivel casters -->
+  <xacro:macro name="caster" params="name x">
+    <link name="${name}_caster_link">
+      <visual>
+        <geometry><sphere radius="${caster_radius}"/></geometry>
+        <material name="light_grey"/>
+      </visual>
+      <collision>
+        <geometry><sphere radius="${caster_radius}"/></geometry>
+      </collision>
+      <xacro:inertial_sphere mass="${caster_mass}" radius="${caster_radius}">
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+      </xacro:inertial_sphere>
+    </link>
+
+    <joint name="${name}_caster_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_caster_link"/>
+      <!-- Bottom of the sphere is level with the bottom of the wheels -->
+      <origin xyz="${x} 0 ${caster_radius - wheel_radius}" rpy="0 0 0"/>
+    </joint>
+
+    <gazebo reference="${name}_caster_link">
+      <mu1>0.0</mu1>
+      <mu2>0.0</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:caster name="front" x="${caster_x}"/>
+  <xacro:caster name="rear"  x="${-caster_x}"/>
+
+  <!-- ===================== V pusher (fixed) ===================== -->
+  <!-- One link with two angled boxes (the two halves of the V) and a mounting bar.
+       The link frame is at base_link height, so z values are relative to the axle. -->
+  <xacro:property name="pusher_cz" value="${(pusher_bottom_z + pusher_top_z) / 2.0 - wheel_radius}"/>
+
+  <!-- One half of the V; reflect = +1 (left half) or -1 (right half) -->
+  <xacro:macro name="pusher_half" params="reflect">
+    <origin xyz="${(pusher_apex_x + pusher_tip_x) / 2.0} ${reflect * pusher_half_span / 2.0} ${pusher_cz}"
+            rpy="0 0 ${reflect * pusher_half_angle}"/>
+    <geometry><box size="${pusher_half_len} ${pusher_thickness} ${pusher_height}"/></geometry>
+  </xacro:macro>
+
+  <link name="pusher_link">
+    <visual><xacro:pusher_half reflect="1"/><material name="teal"/></visual>
+    <visual><xacro:pusher_half reflect="-1"/><material name="teal"/></visual>
+    <!-- Mounting bar between the chassis front and the V -->
+    <visual>
+      <origin xyz="${chassis_length / 2.0 + 0.01} 0 ${pusher_cz}" rpy="0 0 0"/>
+      <geometry><box size="0.02 ${2 * pusher_half_span} 0.04"/></geometry>
+      <material name="teal"/>
+    </visual>
+    <collision><xacro:pusher_half reflect="1"/></collision>
+    <collision><xacro:pusher_half reflect="-1"/></collision>
+    <xacro:inertial_box mass="${pusher_mass}" x="${pusher_dx}" y="${2 * pusher_half_span}" z="${pusher_height}">
+      <origin xyz="${(pusher_apex_x + pusher_tip_x) / 2.0} 0 ${pusher_cz}" rpy="0 0 0"/>
+    </xacro:inertial_box>
+  </link>
+
+  <joint name="pusher_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="pusher_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <gazebo reference="pusher_link">
+    <mu1>${contact_mu}</mu1>
+    <mu2>${contact_mu}</mu2>
+  </gazebo>
+
+  <!-- ===================== Folding arms (macro used twice) ===================== -->
+  <!-- The joint frame is yawed 180 deg, so at joint value 0 the arm points backwards
+       (folded). The axis is chosen so a positive value swings each arm out through
+       its own side, then forwards: left arm about -z, right arm about +z. -->
+  <xacro:property name="arm_cz" value="${(arm_bottom_z + arm_top_z) / 2.0 - wheel_radius}"/>
+
+  <xacro:macro name="arm" params="side reflect">
+    <link name="${side}_arm_link">
+      <!-- The box runs along the link's +x, starting at the hinge -->
+      <visual>
+        <origin xyz="${arm_length / 2.0} 0 0" rpy="0 0 0"/>
+        <geometry><box size="${arm_length} ${arm_thickness} ${arm_height}"/></geometry>
+        <material name="teal"/>
+      </visual>
+      <collision>
+        <origin xyz="${arm_length / 2.0} 0 0" rpy="0 0 0"/>
+        <geometry><box size="${arm_length} ${arm_thickness} ${arm_height}"/></geometry>
+      </collision>
+      <xacro:inertial_box mass="${arm_mass}" x="${arm_length}" y="${arm_thickness}" z="${arm_height}">
+        <origin xyz="${arm_length / 2.0} 0 0" rpy="0 0 0"/>
+      </xacro:inertial_box>
+    </link>
+
+    <joint name="${side}_arm_joint" type="revolute">
+      <parent link="base_link"/>
+      <child link="${side}_arm_link"/>
+      <origin xyz="${pusher_tip_x} ${reflect * arm_hinge_y} ${arm_cz}" rpy="0 0 ${pi}"/>
+      <axis xyz="0 0 ${-reflect}"/>
+      <limit lower="0.0" upper="${arm_max_angle}" effort="20.0" velocity="1.5"/>
+      <dynamics damping="0.5" friction="0.1"/>
+    </joint>
+
+    <gazebo reference="${side}_arm_link">
+      <mu1>${contact_mu}</mu1>
+      <mu2>${contact_mu}</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:arm side="left"  reflect="1"/>
+  <xacro:arm side="right" reflect="-1"/>
+
+  <!-- ===================== Sensor mast, LiDAR and camera ===================== -->
+  <!-- A thin post from the chassis top to the LiDAR. The LiDAR beam plane is above the
+       arms (0.30 m) so they don't block it, and below the bay walls (0.5 m) so it sees them. -->
+  <xacro:property name="post_height" value="${lidar_z - lidar_height / 2.0 - chassis_top_z}"/>
+
+  <link name="lidar_post_link">
+    <visual>
+      <origin xyz="0 0 ${post_height / 2.0}" rpy="0 0 0"/>
+      <geometry><cylinder radius="${mast_radius}" length="${post_height}"/></geometry>
+      <material name="light_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${post_height / 2.0}" rpy="0 0 0"/>
+      <geometry><cylinder radius="${mast_radius}" length="${post_height}"/></geometry>
+    </collision>
+    <xacro:inertial_cylinder mass="${mast_mass}" length="${post_height}" radius="${mast_radius}">
+      <origin xyz="0 0 ${post_height / 2.0}" rpy="0 0 0"/>
+    </xacro:inertial_cylinder>
+  </link>
+
+  <joint name="lidar_post_joint" type="fixed">
+    <parent link="chassis_link"/>
+    <child link="lidar_post_link"/>
+    <origin xyz="0 0 ${chassis_height / 2.0}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- lidar_link's origin is the centre of the scan plane -->
+  <link name="lidar_link">
+    <visual>
+      <geometry><cylinder radius="${lidar_radius}" length="${lidar_height}"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <collision>
+      <geometry><cylinder radius="${lidar_radius}" length="${lidar_height}"/></geometry>
+    </collision>
+    <xacro:inertial_cylinder mass="${lidar_mass}" length="${lidar_height}" radius="${lidar_radius}">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_cylinder>
+  </link>
+
+  <joint name="lidar_joint" type="fixed">
+    <parent link="lidar_post_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="0 0 ${post_height + lidar_height / 2.0}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- The camera mast continues above the LiDAR, so it never crosses the scan plane -->
+  <xacro:property name="mast_height" value="${camera_z - lidar_z - lidar_height / 2.0}"/>
+
+  <link name="camera_mast_link">
+    <visual>
+      <origin xyz="0 0 ${mast_height / 2.0}" rpy="0 0 0"/>
+      <geometry><cylinder radius="${mast_radius}" length="${mast_height}"/></geometry>
+      <material name="light_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${mast_height / 2.0}" rpy="0 0 0"/>
+      <geometry><cylinder radius="${mast_radius}" length="${mast_height}"/></geometry>
+    </collision>
+    <xacro:inertial_cylinder mass="${mast_mass}" length="${mast_height}" radius="${mast_radius}">
+      <origin xyz="0 0 ${mast_height / 2.0}" rpy="0 0 0"/>
+    </xacro:inertial_cylinder>
+  </link>
+
+  <joint name="camera_mast_joint" type="fixed">
+    <parent link="lidar_link"/>
+    <child link="camera_mast_link"/>
+    <origin xyz="0 0 ${lidar_height / 2.0}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- camera_link: x forward, tilted down by camera_pitch -->
+  <link name="camera_link">
+    <visual>
+      <geometry><box size="0.03 0.08 0.03"/></geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <geometry><box size="0.03 0.08 0.03"/></geometry>
+    </collision>
+    <xacro:inertial_box mass="${camera_mass}" x="0.03" y="0.08" z="0.03">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:inertial_box>
+  </link>
+
+  <joint name="camera_joint" type="fixed">
+    <parent link="camera_mast_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0.02 0 ${mast_height}" rpy="0 ${camera_pitch} 0"/>
+  </joint>
+
+  <!-- Gazebo sensor plugins (LiDAR, camera) and ros2_control are added in later steps. -->
+
+</robot>
