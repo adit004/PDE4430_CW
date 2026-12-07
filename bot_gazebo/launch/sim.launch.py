@@ -1,8 +1,23 @@
+"""Start the assessment_bay world and spawn the bot on the start pad.
+
+    ros2 launch bot_gazebo sim.launch.py
+    ros2 launch bot_gazebo sim.launch.py spawn_objects:=false        # empty arena (for SLAM later)
+    ros2 launch bot_gazebo sim.launch.py layout:=random seed:=42     # test other object layouts
+    ros2 launch bot_gazebo sim.launch.py render_engine:=ogre2        # native Ubuntu, nicer graphics
+
+Nodes started:
+    assessment_bay launch  Gazebo with the world (unchanged) and the three objects
+    robot_state_publisher  reads the URDF, publishes /robot_description and TF
+    ros_gz_sim create      spawns the bot from /robot_description onto the start pad
+    ros_gz_bridge          copies Gazebo topics to ROS 2 (only /clock for now)
+    bot_control launch     starts the controllers once the bot exists (wheels + arms)
+"""
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, RegisterEventHandler
+from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node
@@ -13,6 +28,7 @@ def generate_launch_description():
     world_pkg = get_package_share_directory('assessment_bay')
     desc_pkg = get_package_share_directory('bot_description')
     gz_pkg = get_package_share_directory('bot_gazebo')
+    control_pkg = get_package_share_directory('bot_control')
 
     xacro_file = os.path.join(desc_pkg, 'urdf', 'bot.urdf.xacro')
     bridge_config = os.path.join(gz_pkg, 'config', 'bridge.yaml')
@@ -47,7 +63,7 @@ def generate_launch_description():
     )
 
     # ---- Spawn on the start pad: (0, -2.6), facing +y (yaw 90 deg) ----
-    # The arm joints start at 0 = folded
+    # The arm joints start at 0 = folded, so the bot fits the 0.5 m x 0.5 m pad.
     spawn = Node(
         package='ros_gz_sim',
         executable='create',
@@ -64,6 +80,12 @@ def generate_launch_description():
         output='screen',
     )
 
+    # ---- Controllers: start only after the spawner has finished creating the bot ----
+    controllers = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(control_pkg, 'launch', 'controllers.launch.py')))
+    start_controllers = RegisterEventHandler(
+        OnProcessExit(target_action=spawn, on_exit=[controllers]))
+
     return LaunchDescription([
         DeclareLaunchArgument('render_engine', default_value='ogre',
                               description='ogre (safe in VMs) or ogre2 (native Ubuntu)'),
@@ -77,4 +99,5 @@ def generate_launch_description():
         robot_state_publisher,
         spawn,
         bridge,
+        start_controllers,
     ])

@@ -347,6 +347,10 @@
     <origin xyz="0.02 0 ${mast_height}" rpy="0 ${camera_pitch} 0"/>
   </joint>
 
-  <!-- Gazebo sensor plugins (LiDAR, camera) and ros2_control are added in later steps. -->
+    <!-- Gazebo sensor plugins (LiDAR, camera) are added in a later step. -->
+    <!-- ===================== ros2_control (wheels and arms) ===================== -->
+  <xacro:include filename="$(find bot_description)/urdf/bot_ros2_control.xacro"/>
+
+  <!-- Gazebo sensor plugins (LiDAR, camera) are added in a later step. -->
 
 </robot>

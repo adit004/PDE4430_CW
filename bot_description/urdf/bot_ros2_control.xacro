@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- A wheel: commanded by velocity, reports position and velocity -->
+  <xacro:macro name="wheel_interface" params="joint">
+    <joint name="${joint}">
+      <command_interface name="velocity">
+        <param name="min">-10</param>
+        <param name="max">10</param>
+      </command_interface>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- An arm: commanded by position, starts at 0 (folded) -->
+  <xacro:macro name="arm_interface" params="joint">
+    <joint name="${joint}">
+      <command_interface name="position">
+        <param name="min">0.0</param>
+        <param name="max">${arm_max_angle}</param>
+      </command_interface>
+      <state_interface name="position">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+  </xacro:macro>
+
+  <ros2_control name="GazeboSimSystem" type="system">
+    <hardware>
+      <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+    </hardware>
+    <xacro:wheel_interface joint="left_wheel_joint"/>
+    <xacro:wheel_interface joint="right_wheel_joint"/>
+    <xacro:arm_interface joint="left_arm_joint"/>
+    <xacro:arm_interface joint="right_arm_joint"/>
+  </ros2_control>
+
+  <!-- Gazebo plugin that runs the controller manager inside the simulation -->
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(find bot_control)/config/bot_controllers.yaml</parameters>
+    </plugin>
+  </gazebo>
+
+</robot>

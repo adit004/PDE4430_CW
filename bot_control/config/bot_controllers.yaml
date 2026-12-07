@@ -1,0 +1,58 @@
+# ros2_control controllers for the bot.
+# Loaded by the gz_ros2_control plugin (see bot_description/urdf/bot_ros2_control.xacro).
+
+controller_manager:
+  ros__parameters:
+    update_rate: 100   # Hz
+
+    # Publishes /joint_states for every joint, so robot_state_publisher can build the TF tree
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    # Turns a velocity command (TwistStamped on /cmd_vel) into wheel speeds, and wheel
+    # speeds back into odometry (/odom and the odom -> base_footprint transform)
+    diff_drive_controller:
+      type: diff_drive_controller/DiffDriveController
+
+    # Moves both arms to the angles given on /arm_controller/commands
+    arm_controller:
+      type: position_controllers/JointGroupPositionController
+
+diff_drive_controller:
+  ros__parameters:
+    left_wheel_names: ["left_wheel_joint"]
+    right_wheel_names: ["right_wheel_joint"]
+
+    # Must match the URDF: wheel_y = 0.16 so separation = 2 * 0.16, wheel_radius = 0.05
+    wheel_separation: 0.32
+    wheel_radius: 0.05
+
+    odom_frame_id: odom
+    base_frame_id: base_footprint
+    enable_odom_tf: true
+    publish_rate: 50.0
+
+    # Stop the wheels if no command arrives for 0.5 s (safety)
+    cmd_vel_timeout: 0.5
+
+    # Speed and acceleration limits: slow and smooth is better for pushing
+    linear.x.has_velocity_limits: true
+    linear.x.max_velocity: 0.5          # m/s
+    linear.x.min_velocity: -0.5
+    linear.x.has_acceleration_limits: true
+    linear.x.max_acceleration: 1.0      # m/s^2
+    linear.x.min_acceleration: -1.0
+    angular.z.has_velocity_limits: true
+    angular.z.max_velocity: 1.5         # rad/s
+    angular.z.min_velocity: -1.5
+    angular.z.has_acceleration_limits: true
+    angular.z.max_acceleration: 3.0     # rad/s^2
+    angular.z.min_acceleration: -3.0
+
+arm_controller:
+  ros__parameters:
+    # Command order on /arm_controller/commands: [left, right]
+    # 0.00 = FOLDED, 2.64 = WIDE (large sphere), 3.35 = CAGE (small sphere / cylinder)
+    joints:
+      - left_arm_joint
+      - right_arm_joint
