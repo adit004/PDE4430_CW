@@ -5,7 +5,7 @@
   <version>0.0.0</version>
   <description>Keyboard teleoperation for the bot: drive and arm modes</description>
   <maintainer email="adithyakrishnat.004@gmail.com">akt</maintainer>
-  <license>TODO: License declaration</license>
+  <license>MIT</license>
 
   <depend>rclpy</depend>
   <depend>geometry_msgs</depend>

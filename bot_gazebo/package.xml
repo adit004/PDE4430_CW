@@ -5,7 +5,7 @@
   <version>0.0.0</version>
   <description>Launches the assessment_bay world and spawns the bot on the start pad</description>
   <maintainer email="adithyakrishnat.004@gmail.com">akt</maintainer>
-  <license>none</license>
+  <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 

@@ -16,7 +16,7 @@ setup(
     maintainer='akt',
     maintainer_email='adithyakrishnat.004@gmail.com',
     description='Keyboard teleoperation for the bot: drive and arm modes',
-    license='TODO: License declaration',
+    license='MIT',
     entry_points={
         'console_scripts': [
             'teleop_keyboard = bot_teleop.teleop_keyboard:main'

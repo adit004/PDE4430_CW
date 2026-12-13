@@ -5,7 +5,7 @@
   <version>0.0.0</version>
   <description>ros2_control controller config and launch for the bot (diff drive + arms)</description>
   <maintainer email="adithyakrishnat.004@gmail.com">akt</maintainer>
-  <license>none</license>
+  <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
