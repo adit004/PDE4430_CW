@@ -1,5 +1,4 @@
 import time
-
 import rclpy
 from geometry_msgs.msg import TwistStamped
 from rclpy.node import Node
@@ -18,7 +17,7 @@ HELP = """
             s             a     : turn left on the spot
                           d     : turn right on the spot
                           q / e : forward while turning left / right
-  space or x : STOP   
+  space or x : STOP   (arrow keys are ignored)
 
   Arms:   1 = FOLDED    2 = WIDE (large sphere)    3 = CAGE (small sphere, cylinder)
 
@@ -171,16 +170,16 @@ class TeleopKeyboard(Node):
         self.cmd_pub.publish(msg)
 
     def status_line(self):
-        """One-line summary of what the bot is being told to do."""
+        """Short one-line summary (fits an 80-column terminal, so it redraws in place)."""
         scale = self.fine_factor if self.fine_mode else 1.0
         v = self.forward_dir * self.linear_speed * scale
         w = self.turn_dir * self.angular_speed * scale
         arms = '--' if self.measured_arms is None else \
             f'{self.measured_arms[0]:.2f}/{self.measured_arms[1]:.2f}'
         fine = 'FINE ' if self.fine_mode else ''
-        return (f'\r{fine}v={v:+.2f} m/s  w={w:+.2f} rad/s  '
-                f'(speed {self.linear_speed:.2f}, {self.angular_speed:.2f})  '
-                f'arms {self.arm_mode} [{arms}]      ')
+        # \r = back to the start of the line, \033[K = clear the rest of the line
+        return (f'\r{fine}v={v:+.2f} w={w:+.2f} | max {self.linear_speed:.2f}/'
+                f'{self.angular_speed:.2f} | arms {self.arm_mode} {arms}\033[K')
 
     def send_stop_now(self):
         """Publish zero velocity a few times (used when quitting)."""
