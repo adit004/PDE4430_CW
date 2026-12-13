@@ -19,7 +19,9 @@ HELP = """
                           q / e : forward while turning left / right
   space or x : STOP   (arrow keys are ignored)
 
-  Arms:   1 = FOLDED    2 = WIDE (large sphere)    3 = CAGE (small sphere, cylinder)
+  Claw:   1 = FOLDED
+          2 = OPEN SMALL    3 = HOLD SMALL   (small sphere, cylinder)
+          4 = OPEN LARGE    5 = HOLD LARGE   (large sphere)
 
   f : fine mode on/off (30% speed, for lining up)
   + / - : faster / slower (10% steps)
@@ -37,9 +39,11 @@ MOVE_KEYS = {
     'e': (1, -1),
 }
 STOP_KEYS = (' ', 'x')
-ARM_KEYS = {'1': 'FOLDED', '2': 'WIDE', '3': 'CAGE'}
+ARM_KEYS = {'1': 'FOLDED', '2': 'OPEN_SMALL', '3': 'HOLD_SMALL',
+            '4': 'OPEN_LARGE', '5': 'HOLD_LARGE'}
 
-ARM_JOINTS = ('left_arm_joint', 'right_arm_joint')
+# Order of /arm_controller/commands (must match bot_controllers.yaml)
+ARM_JOINTS = ('left_arm_joint', 'right_arm_joint', 'left_hook_joint', 'right_hook_joint')
 STOP_BURST = 10  # zero commands sent after stopping (0.5 s at 20 Hz)
 
 
@@ -62,10 +66,19 @@ class TeleopKeyboard(Node):
         self.hold_to_move = self.declare_parameter('hold_to_move', True).value
         self.first_hold_timeout = self.declare_parameter('first_hold_timeout', 0.6).value  # s
         self.repeat_hold_timeout = self.declare_parameter('repeat_hold_timeout', 0.15).value
-        self.arm_angles = {
-            'FOLDED': self.declare_parameter('arm_folded', 0.0).value,
-            'WIDE': self.declare_parameter('arm_wide', 2.64).value,
-            'CAGE': self.declare_parameter('arm_cage', 3.35).value,
+        # Claw modes as [arm angle, hook angle] in radians; both sides mirror each other.
+        # Arm: 0 = folded back, pi = straight forward. Hook: 0 = folded, pi/2 = straight,
+        # pi = bent inward (closed in front of the object).
+        default_modes = {
+            'FOLDED': [0.0, 0.0],
+            'OPEN_SMALL': [3.14, 1.57],
+            'HOLD_SMALL': [3.14, 3.14],
+            'OPEN_LARGE': [2.76, 2.2],
+            'HOLD_LARGE': [2.76, 3.14],
+        }
+        self.claw_modes = {
+            mode: list(self.declare_parameter(mode.lower(), angles).value)
+            for mode, angles in default_modes.items()
         }
 
         # ---- Publishers and subscribers ----
@@ -85,7 +98,7 @@ class TeleopKeyboard(Node):
         self.last_move_time = 0.0  # when it was pressed (monotonic seconds)
         self.move_deadline = 0.0   # stop driving after this time unless the key repeats
         self.arm_mode = '-'        # unknown until the operator picks one
-        self.measured_arms = None  # (left, right) from /joint_states
+        self.measured_arms = None  # (left arm, right arm, left hook, right hook) from /joint_states
 
         if not self.get_parameter('use_sim_time').value:
             self.get_logger().warn(
@@ -143,9 +156,9 @@ class TeleopKeyboard(Node):
         self.stop_burst_left = STOP_BURST
 
     def set_arm_mode(self, mode):
-        """Send both arms to the angle for this mode (they mirror each other)."""
-        angle = float(self.arm_angles[mode])
-        self.arm_pub.publish(Float64MultiArray(data=[angle, angle]))
+        """Send both arms and both hooks to this mode (the two sides mirror each other)."""
+        arm, hook = (float(a) for a in self.claw_modes[mode])
+        self.arm_pub.publish(Float64MultiArray(data=[arm, arm, hook, hook]))
         self.mode_pub.publish(String(data=mode))
         self.arm_mode = mode
 
@@ -174,12 +187,13 @@ class TeleopKeyboard(Node):
         scale = self.fine_factor if self.fine_mode else 1.0
         v = self.forward_dir * self.linear_speed * scale
         w = self.turn_dir * self.angular_speed * scale
+        # Left side only (the right side mirrors it): arm angle / hook angle
         arms = '--' if self.measured_arms is None else \
-            f'{self.measured_arms[0]:.2f}/{self.measured_arms[1]:.2f}'
+            f'{self.measured_arms[0]:.2f}/{self.measured_arms[2]:.2f}'
         fine = 'FINE ' if self.fine_mode else ''
         # \r = back to the start of the line, \033[K = clear the rest of the line
         return (f'\r{fine}v={v:+.2f} w={w:+.2f} | max {self.linear_speed:.2f}/'
-                f'{self.angular_speed:.2f} | arms {self.arm_mode} {arms}\033[K')
+                f'{self.angular_speed:.2f} | claw {self.arm_mode} {arms}\033[K')
 
     def send_stop_now(self):
         """Publish zero velocity a few times (used when quitting)."""
