@@ -14,12 +14,12 @@
     </joint>
   </xacro:macro>
 
-  <!-- An arm: commanded by position, starts at 0 (folded) -->
-  <xacro:macro name="arm_interface" params="joint">
+  <!-- A claw joint (arm or hook): commanded by position, starts at 0 (folded) -->
+  <xacro:macro name="claw_interface" params="joint upper">
     <joint name="${joint}">
       <command_interface name="position">
         <param name="min">0.0</param>
-        <param name="max">${arm_max_angle}</param>
+        <param name="max">${upper}</param>
       </command_interface>
       <state_interface name="position">
         <param name="initial_value">0.0</param>
@@ -34,8 +34,10 @@
     </hardware>
     <xacro:wheel_interface joint="left_wheel_joint"/>
     <xacro:wheel_interface joint="right_wheel_joint"/>
-    <xacro:arm_interface joint="left_arm_joint"/>
-    <xacro:arm_interface joint="right_arm_joint"/>
+    <xacro:claw_interface joint="left_arm_joint"   upper="${arm_max_angle}"/>
+    <xacro:claw_interface joint="right_arm_joint"  upper="${arm_max_angle}"/>
+    <xacro:claw_interface joint="left_hook_joint"  upper="${hook_max_angle}"/>
+    <xacro:claw_interface joint="right_hook_joint" upper="${hook_max_angle}"/>
   </ros2_control>
 
   <!-- Gazebo plugin that runs the controller manager inside the simulation -->

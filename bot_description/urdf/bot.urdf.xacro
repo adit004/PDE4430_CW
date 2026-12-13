@@ -1,5 +1,25 @@
 <?xml version="1.0"?>
+<!--
+  bot: a differential-drive pushing robot for the PDE4430 assessment_bay world.
 
+  Design (v2, "low claw"):
+    * Two drive wheels in the middle and two frictionless casters (front and rear).
+    * A fixed low V pusher at the front that centres the object.
+    * Two claw arms. Each arm has a swing joint at the pusher tip and a hook (finger)
+      joint at its far end. At spawn the arms lie along the sides and the hooks fold
+      across the back (0.43 m x 0.43 m). Deployed, the hooks close in front of the object,
+      so it is boxed in while the robot drives. Objects are only ever moved by contact:
+      nothing attaches to them.
+    * Tested limit: in Gazebo the large sphere (0.6 m) can slip past the low hooks when
+      the robot turns on the spot while holding it, so it is only held on straight lines
+      and released before any turn.
+    * Everything that sticks out in front stays at or below 0.14 m, so a LiDAR at 0.17 m
+      scans over the whole claw and still sees the small sphere (top at 0.20 m).
+    * A camera on a mast at 0.70 m sees over the large sphere (0.60 m) while carrying it.
+
+  Heights in the parameters are measured from the floor. base_link sits at the wheel
+  axle (wheel_radius above the floor), so z offsets below subtract wheel_radius.
+-->
 <robot name="bot" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
   <xacro:include filename="$(find bot_description)/urdf/inertial_macros.xacro"/>
@@ -18,7 +38,7 @@
   <xacro:property name="wheel_radius" value="0.05"/>
   <xacro:property name="wheel_width"  value="0.04"/>
   <xacro:property name="wheel_mass"   value="0.3"/>
-  <!-- Wheel centres sit just outside the chassis sides -->
+  <!-- Wheel centres sit just outside the chassis sides (0.16 m, so separation 0.32 m) -->
   <xacro:property name="wheel_y" value="${chassis_width / 2.0 + wheel_width / 2.0}"/>
 
   <!-- Casters: sized so they touch the ground at the same level as the wheels -->
@@ -32,7 +52,7 @@
   <xacro:property name="pusher_half_span" value="0.20"/>   <!-- y of the outer ends -->
   <xacro:property name="pusher_thickness" value="0.02"/>
   <xacro:property name="pusher_bottom_z"  value="0.02"/>   <!-- height above the floor -->
-  <xacro:property name="pusher_top_z"     value="0.16"/>   <!-- below the cylinder's CoM (0.20) -->
+  <xacro:property name="pusher_top_z"     value="0.14"/>   <!-- below the cylinder's CoM (0.20) and the LiDAR -->
   <xacro:property name="pusher_mass"      value="0.3"/>
 
   <!-- Derived V geometry: each half is a box from the apex to one outer end -->
@@ -41,34 +61,36 @@
   <xacro:property name="pusher_half_angle" value="${atan2(pusher_half_span, pusher_dx)}"/>
   <xacro:property name="pusher_height"     value="${pusher_top_z - pusher_bottom_z}"/>
 
-  <!-- Arms -->
-  <xacro:property name="arm_length"    value="0.38"/>
-  <xacro:property name="arm_thickness" value="0.02"/>
-  <xacro:property name="arm_bottom_z"  value="0.05"/>    <!-- height above the floor -->
-  <xacro:property name="arm_top_z"     value="0.30"/>    <!-- level with the big sphere's centre -->
-  <xacro:property name="arm_mass"      value="0.2"/>
-  <xacro:property name="arm_hinge_y"   value="${pusher_half_span + 0.005}"/>
-  <xacro:property name="arm_height"    value="${arm_top_z - arm_bottom_z}"/>
-  <xacro:property name="arm_max_angle" value="3.40"/>    <!-- a little past CAGE (3.35) -->
+  <!-- Claw: an arm (swing joint) with a hook (finger joint) on its end, one per side -->
+  <xacro:property name="claw_thickness"  value="0.02"/>
+  <xacro:property name="claw_bottom_z"   value="0.02"/>   <!-- height above the floor -->
+  <xacro:property name="claw_top_z"      value="0.12"/>   <!-- low: stops a rolling ball, stays under the LiDAR -->
+  <xacro:property name="claw_height"     value="${claw_top_z - claw_bottom_z}"/>
+  <xacro:property name="arm_length"      value="0.40"/>
+  <xacro:property name="arm_mass"        value="0.2"/>
+  <xacro:property name="arm_hinge_y"     value="${pusher_half_span + 0.005}"/>
+  <xacro:property name="arm_max_angle"   value="3.25"/>   <!-- 0 = folded back, pi = straight forward -->
+  <xacro:property name="hook_length"     value="0.18"/>
+  <xacro:property name="hook_mass"       value="0.1"/>
+  <xacro:property name="hook_max_angle"  value="3.25"/>   <!-- 0 = folded, pi/2 = straight, pi = closed inward -->
 
   <!-- Sensors -->
   <xacro:property name="lidar_radius" value="0.04"/>
   <xacro:property name="lidar_height" value="0.04"/>
-  <xacro:property name="lidar_z"      value="0.36"/>     <!-- scan plane height above the floor -->
+  <xacro:property name="lidar_z"      value="0.17"/>     <!-- scan plane: above the claw, below the small sphere's top -->
   <xacro:property name="lidar_mass"   value="0.15"/>
   <xacro:property name="mast_radius"  value="0.012"/>
   <xacro:property name="mast_mass"    value="0.1"/>
-  <xacro:property name="camera_z"     value="0.70"/>     <!-- camera height above the floor -->
+  <xacro:property name="camera_z"     value="0.70"/>     <!-- above the large sphere (0.60 m) -->
   <xacro:property name="camera_pitch" value="0.45"/>     <!-- tilt down, radians (~26 deg) -->
   <xacro:property name="camera_mass"  value="0.05"/>
 
-  <!-- Low friction on the pusher and arms so objects slide into the centre, not stick -->
+  <!-- Low friction on the pusher and claw so objects slide into the centre, not stick -->
   <xacro:property name="contact_mu" value="0.2"/>
 
-  <!-- Heights above are from the floor; base_link sits at axle height (wheel_radius),
-       so subtract wheel_radius to place things relative to base_link. -->
+  <!-- z of the chassis centre relative to base_link, and the chassis top from the floor -->
   <xacro:property name="chassis_z" value="${ground_clearance + chassis_height / 2.0 - wheel_radius}"/>
-  <xacro:property name="chassis_top_z" value="${ground_clearance + chassis_height}"/>  <!-- from floor -->
+  <xacro:property name="chassis_top_z" value="${ground_clearance + chassis_height}"/>
 
   <!-- ===================== Materials (RViz and Gazebo colours) ===================== -->
   <material name="body_grey"> <color rgba="0.35 0.35 0.40 1.0"/></material>
@@ -216,25 +238,28 @@
     <mu2>${contact_mu}</mu2>
   </gazebo>
 
-  <!-- ===================== Folding arms (macro used twice) ===================== -->
-  <!-- The joint frame is yawed 180 deg, so at joint value 0 the arm points backwards
-       (folded). The axis is chosen so a positive value swings each arm out through
-       its own side, then forwards: left arm about -z, right arm about +z. -->
-  <xacro:property name="arm_cz" value="${(arm_bottom_z + arm_top_z) / 2.0 - wheel_radius}"/>
+  <!-- ===================== Claw: arm + hook (macro used twice) ===================== -->
+  <!-- Arm joint: its frame is yawed 180 deg, so at 0 the arm points backwards (folded).
+       A positive value swings each arm out through its own side and then forwards:
+       left arm about -z, right arm about +z. pi = straight forward.
+       Hook joint: at the far end of the arm, same axis direction as the arm.
+       0 = folded across the back of the robot, pi/2 = straight in line with the arm,
+       pi = bent 90 deg inward (closed in front of the object when the arm points forward). -->
+  <xacro:property name="claw_cz" value="${(claw_bottom_z + claw_top_z) / 2.0 - wheel_radius}"/>
 
-  <xacro:macro name="arm" params="side reflect">
+  <xacro:macro name="claw" params="side reflect">
+    <!-- Arm: the box runs along the link's +x, starting at the hinge -->
     <link name="${side}_arm_link">
-      <!-- The box runs along the link's +x, starting at the hinge -->
       <visual>
         <origin xyz="${arm_length / 2.0} 0 0" rpy="0 0 0"/>
-        <geometry><box size="${arm_length} ${arm_thickness} ${arm_height}"/></geometry>
+        <geometry><box size="${arm_length} ${claw_thickness} ${claw_height}"/></geometry>
         <material name="teal"/>
       </visual>
       <collision>
         <origin xyz="${arm_length / 2.0} 0 0" rpy="0 0 0"/>
-        <geometry><box size="${arm_length} ${arm_thickness} ${arm_height}"/></geometry>
+        <geometry><box size="${arm_length} ${claw_thickness} ${claw_height}"/></geometry>
       </collision>
-      <xacro:inertial_box mass="${arm_mass}" x="${arm_length}" y="${arm_thickness}" z="${arm_height}">
+      <xacro:inertial_box mass="${arm_mass}" x="${arm_length}" y="${claw_thickness}" z="${claw_height}">
         <origin xyz="${arm_length / 2.0} 0 0" rpy="0 0 0"/>
       </xacro:inertial_box>
     </link>
@@ -242,24 +267,55 @@
     <joint name="${side}_arm_joint" type="revolute">
       <parent link="base_link"/>
       <child link="${side}_arm_link"/>
-      <origin xyz="${pusher_tip_x} ${reflect * arm_hinge_y} ${arm_cz}" rpy="0 0 ${pi}"/>
+      <origin xyz="${pusher_tip_x} ${reflect * arm_hinge_y} ${claw_cz}" rpy="0 0 ${pi}"/>
       <axis xyz="0 0 ${-reflect}"/>
       <limit lower="0.0" upper="${arm_max_angle}" effort="20.0" velocity="1.5"/>
       <dynamics damping="0.5" friction="0.1"/>
+    </joint>
+
+    <!-- Hook: the box runs along the link's +x, starting at the hook joint -->
+    <link name="${side}_hook_link">
+      <visual>
+        <origin xyz="${hook_length / 2.0} 0 0" rpy="0 0 0"/>
+        <geometry><box size="${hook_length} ${claw_thickness} ${claw_height}"/></geometry>
+        <material name="orange"/>
+      </visual>
+      <collision>
+        <origin xyz="${hook_length / 2.0} 0 0" rpy="0 0 0"/>
+        <geometry><box size="${hook_length} ${claw_thickness} ${claw_height}"/></geometry>
+      </collision>
+      <xacro:inertial_box mass="${hook_mass}" x="${hook_length}" y="${claw_thickness}" z="${claw_height}">
+        <origin xyz="${hook_length / 2.0} 0 0" rpy="0 0 0"/>
+      </xacro:inertial_box>
+    </link>
+
+    <!-- At 0 the hook points across the back of the robot (towards the other side) -->
+    <joint name="${side}_hook_joint" type="revolute">
+      <parent link="${side}_arm_link"/>
+      <child link="${side}_hook_link"/>
+      <origin xyz="${arm_length} 0 0" rpy="0 0 ${reflect * pi / 2.0}"/>
+      <axis xyz="0 0 ${-reflect}"/>
+      <limit lower="0.0" upper="${hook_max_angle}" effort="10.0" velocity="1.5"/>
+      <dynamics damping="0.3" friction="0.05"/>
     </joint>
 
     <gazebo reference="${side}_arm_link">
       <mu1>${contact_mu}</mu1>
       <mu2>${contact_mu}</mu2>
     </gazebo>
+    <gazebo reference="${side}_hook_link">
+      <mu1>${contact_mu}</mu1>
+      <mu2>${contact_mu}</mu2>
+    </gazebo>
   </xacro:macro>
 
-  <xacro:arm side="left"  reflect="1"/>
-  <xacro:arm side="right" reflect="-1"/>
+  <xacro:claw side="left"  reflect="1"/>
+  <xacro:claw side="right" reflect="-1"/>
 
-  <!-- ===================== Sensor mast, LiDAR and camera ===================== -->
-  <!-- A thin post from the chassis top to the LiDAR. The LiDAR beam plane is above the
-       arms (0.30 m) so they don't block it, and below the bay walls (0.5 m) so it sees them. -->
+  <!-- ===================== Sensor post, LiDAR and camera mast ===================== -->
+  <!-- A short post from the chassis top to the LiDAR. The scan plane (0.17 m) is above
+       every part of the claw (0.14 m and below), so the claw never blocks it, and below
+       the top of the small sphere (0.20 m), so the LiDAR can see it. -->
   <xacro:property name="post_height" value="${lidar_z - lidar_height / 2.0 - chassis_top_z}"/>
 
   <link name="lidar_post_link">
@@ -303,7 +359,7 @@
     <origin xyz="0 0 ${post_height + lidar_height / 2.0}" rpy="0 0 0"/>
   </joint>
 
-  <!-- The camera mast continues above the LiDAR, so it never crosses the scan plane -->
+  <!-- The camera mast starts on top of the LiDAR, so it never crosses the scan plane -->
   <xacro:property name="mast_height" value="${camera_z - lidar_z - lidar_height / 2.0}"/>
 
   <link name="camera_mast_link">
@@ -347,8 +403,7 @@
     <origin xyz="0.02 0 ${mast_height}" rpy="0 ${camera_pitch} 0"/>
   </joint>
 
-    <!-- Gazebo sensor plugins (LiDAR, camera) are added in a later step. -->
-    <!-- ===================== ros2_control (wheels and arms) ===================== -->
+  <!-- ===================== ros2_control (wheels, arms and hooks) ===================== -->
   <xacro:include filename="$(find bot_description)/urdf/bot_ros2_control.xacro"/>
 
   <!-- Gazebo sensor plugins (LiDAR, camera) are added in a later step. -->
