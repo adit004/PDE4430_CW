@@ -30,10 +30,10 @@ def generate_launch_description():
         output='screen',
     )
 
-    # Hold the arms folded (0, 0) as soon as the arm controller is active,
+    # Hold the claw folded (arms and hooks at 0) as soon as the arm controller is active
     fold_arms = ExecuteProcess(
         cmd=['ros2', 'topic', 'pub', '--once', '/arm_controller/commands',
-             'std_msgs/msg/Float64MultiArray', '{data: [0.0, 0.0]}'],
+             'std_msgs/msg/Float64MultiArray', '{data: [0.0, 0.0, 0.0, 0.0]}'],
         output='screen',
     )
 

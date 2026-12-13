@@ -14,7 +14,7 @@ controller_manager:
     diff_drive_controller:
       type: diff_drive_controller/DiffDriveController
 
-    # Moves both arms to the angles given on /arm_controller/commands
+    # Moves the claw (both arms and both hooks) to the angles on /arm_controller/commands
     arm_controller:
       type: position_controllers/JointGroupPositionController
 
@@ -51,8 +51,14 @@ diff_drive_controller:
 
 arm_controller:
   ros__parameters:
-    # Command order on /arm_controller/commands: [left, right]
-    # 0.00 = FOLDED, 2.64 = WIDE (large sphere), 3.35 = CAGE (small sphere / cylinder)
+    # Command order on /arm_controller/commands: [left_arm, right_arm, left_hook, right_hook]
+    #   FOLDED     [0.00, 0.00, 0.00, 0.00]  arms along the sides, hooks across the back
+    #   OPEN_SMALL [3.14, 3.14, 1.57, 1.57]  arms forward, hooks straight
+    #   HOLD_SMALL [3.14, 3.14, 3.14, 3.14]  hooks closed in front of the small object
+    #   OPEN_LARGE [2.76, 2.76, 2.20, 2.20]  arms 22 deg out, hooks half open (clear of the bay walls)
+    #   HOLD_LARGE [2.76, 2.76, 3.14, 3.14]  hooks closed in front of the large sphere
     joints:
       - left_arm_joint
       - right_arm_joint
+      - left_hook_joint
+      - right_hook_joint
