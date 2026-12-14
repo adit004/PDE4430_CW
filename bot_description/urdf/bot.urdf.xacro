@@ -403,9 +403,20 @@
     <origin xyz="0.02 0 ${mast_height}" rpy="0 ${camera_pitch} 0"/>
   </joint>
 
+  <!-- camera_optical_link: same place as camera_link, rotated to the image convention
+       (z forward, x right, y down) that ROS image tools expect -->
+  <link name="camera_optical_link"/>
+
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_link"/>
+    <origin xyz="0 0 0" rpy="${-pi / 2.0} 0 ${-pi / 2.0}"/>
+  </joint>
+
   <!-- ===================== ros2_control (wheels, arms and hooks) ===================== -->
   <xacro:include filename="$(find bot_description)/urdf/bot_ros2_control.xacro"/>
 
-  <!-- Gazebo sensor plugins (LiDAR, camera) are added in a later step. -->
+  <!-- ===================== Gazebo sensors (LiDAR, camera) ===================== -->
+  <xacro:include filename="$(find bot_description)/urdf/bot_sensors.xacro"/>
 
 </robot>

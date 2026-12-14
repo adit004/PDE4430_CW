@@ -1,0 +1,96 @@
+<?xml version="1.0"?>
+<!--
+  Gazebo sensors for the bot: a 360 degree LiDAR and a forward camera.
+
+  These blocks only tell Gazebo to simulate the sensors on links that already exist in
+  bot.urdf.xacro (lidar_link, camera_link). The world already loads the Gazebo Sensors
+  system, so nothing in the world is changed.
+
+  Gazebo topics (copied to ROS 2 by bot_gazebo/config/bridge.yaml):
+    /scan                 LiDAR scan            -> sensor_msgs/LaserScan
+    /camera/image         camera image          -> sensor_msgs/Image
+    /camera/camera_info   camera calibration    -> sensor_msgs/CameraInfo
+
+  gz_frame_id sets the frame_id written in each message, so it matches the TF tree that
+  robot_state_publisher builds from the URDF.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- LiDAR -->
+  <xacro:property name="lidar_samples"   value="360"/>   <!-- one ray per degree -->
+  <xacro:property name="lidar_rate"      value="10"/>    <!-- Hz -->
+  <xacro:property name="lidar_range_min" value="0.12"/>  <!-- ignore anything inside the sensor housing -->
+  <xacro:property name="lidar_range_max" value="10.0"/>  <!-- arena diagonal is about 11 m; walls are within 8 m from the centre -->
+
+  <!-- Camera -->
+  <xacro:property name="camera_width"  value="640"/>
+  <xacro:property name="camera_height" value="480"/>
+  <xacro:property name="camera_hfov"   value="1.3"/>     <!-- horizontal field of view, radians (~75 deg) -->
+  <xacro:property name="camera_rate"   value="15"/>      <!-- Hz -->
+
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <topic>scan</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <update_rate>${lidar_rate}</update_rate>
+      <always_on>true</always_on>
+      <visualize>true</visualize>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>${lidar_samples}</samples>
+            <resolution>1</resolution>
+            <min_angle>${-pi}</min_angle>
+            <max_angle>${pi}</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <resolution>1</resolution>
+            <min_angle>0</min_angle>
+            <max_angle>0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>${lidar_range_min}</min>
+          <max>${lidar_range_max}</max>
+          <resolution>0.01</resolution>
+        </range>
+        <!-- A little noise, like a real low-cost LiDAR (1 cm standard deviation) -->
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <gazebo reference="camera_link">
+    <sensor name="camera" type="camera">
+      <topic>camera/image</topic>
+      <!-- Images use the optical frame convention: z forward, x right, y down -->
+      <gz_frame_id>camera_optical_link</gz_frame_id>
+      <update_rate>${camera_rate}</update_rate>
+      <always_on>true</always_on>
+      <visualize>true</visualize>
+      <camera>
+        <horizontal_fov>${camera_hfov}</horizontal_fov>
+        <image>
+          <width>${camera_width}</width>
+          <height>${camera_height}</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.05</near>
+          <far>12.0</far>
+        </clip>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.007</stddev>
+        </noise>
+      </camera>
+    </sensor>
+  </gazebo>
+
+</robot>

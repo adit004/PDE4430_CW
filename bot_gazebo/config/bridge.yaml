@@ -1,5 +1,4 @@
 # Topics copied between Gazebo and ROS 2 by ros_gz_bridge.
-# Sensor topics (LiDAR, camera) are added
 #
 # Never bridge /world/assessment_bay/pose/info, /dynamic_pose/info or /model/<object>/pose
 # for the robot's own nodes: those are ground truth and the rules forbid using them.
@@ -9,4 +8,25 @@
   gz_topic_name: "/clock"
   ros_type_name: "rosgraph_msgs/msg/Clock"
   gz_type_name: "gz.msgs.Clock"
+  direction: GZ_TO_ROS
+
+# LiDAR scan (360 rays, 10 Hz), frame lidar_link
+- ros_topic_name: "/scan"
+  gz_topic_name: "/scan"
+  ros_type_name: "sensor_msgs/msg/LaserScan"
+  gz_type_name: "gz.msgs.LaserScan"
+  direction: GZ_TO_ROS
+
+# Camera image (640 x 480, 15 Hz), frame camera_optical_link
+- ros_topic_name: "/camera/image"
+  gz_topic_name: "/camera/image"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+
+# Camera calibration (focal length, image size), needed later to turn pixels into directions
+- ros_topic_name: "/camera/camera_info"
+  gz_topic_name: "/camera/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
   direction: GZ_TO_ROS
