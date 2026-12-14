@@ -4,19 +4,22 @@
     ros2 launch bot_gazebo sim.launch.py spawn_objects:=false        # empty arena (for SLAM later)
     ros2 launch bot_gazebo sim.launch.py layout:=random seed:=42     # test other object layouts
     ros2 launch bot_gazebo sim.launch.py render_engine:=ogre2        # native Ubuntu, nicer graphics
+    ros2 launch bot_gazebo sim.launch.py rviz:=true                  # also open RViz (model, LiDAR, camera)
 
 Nodes started:
     assessment_bay launch  Gazebo with the world (unchanged) and the three objects
     robot_state_publisher  reads the URDF, publishes /robot_description and TF
     ros_gz_sim create      spawns the bot from /robot_description onto the start pad
-    ros_gz_bridge          copies Gazebo topics to ROS 2 (only /clock for now)
+    ros_gz_bridge          copies Gazebo topics to ROS 2: /clock, /scan, /camera/image, /camera/camera_info
     bot_control launch     starts the controllers once the bot exists (wheels + arms)
+    rviz2 (optional)       shows the robot, the LiDAR scan and the camera image
 """
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, RegisterEventHandler
+from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration
@@ -32,6 +35,7 @@ def generate_launch_description():
 
     xacro_file = os.path.join(desc_pkg, 'urdf', 'bot.urdf.xacro')
     bridge_config = os.path.join(gz_pkg, 'config', 'bridge.yaml')
+    rviz_config = os.path.join(gz_pkg, 'rviz', 'sim.rviz')
 
     # ---- Launch arguments (passed straight through to the world launch) ----
     render_engine = LaunchConfiguration('render_engine')
@@ -39,6 +43,7 @@ def generate_launch_description():
     layout = LaunchConfiguration('layout')
     seed = LaunchConfiguration('seed')
     headless = LaunchConfiguration('headless')
+    rviz = LaunchConfiguration('rviz')
 
     # ---- The world, exactly as supplied (we never edit it) ----
     world = IncludeLaunchDescription(
@@ -86,6 +91,16 @@ def generate_launch_description():
     start_controllers = RegisterEventHandler(
         OnProcessExit(target_action=spawn, on_exit=[controllers]))
 
+    # ---- RViz (only with rviz:=true): robot model, LiDAR scan, camera image ----
+    rviz_node = Node(
+        package='rviz2',
+        executable='rviz2',
+        arguments=['-d', rviz_config],
+        parameters=[{'use_sim_time': True}],
+        condition=IfCondition(rviz),
+        output='screen',
+    )
+
     return LaunchDescription([
         DeclareLaunchArgument('render_engine', default_value='ogre',
                               description='ogre (safe in VMs) or ogre2 (native Ubuntu)'),
@@ -95,9 +110,12 @@ def generate_launch_description():
         DeclareLaunchArgument('seed', default_value='-1', description='seed for layout:=random'),
         DeclareLaunchArgument('headless', default_value='false',
                               description='true = Gazebo server only, no window'),
+        DeclareLaunchArgument('rviz', default_value='false',
+                              description='true = also open RViz with the sensors'),
         world,
         robot_state_publisher,
         spawn,
         bridge,
         start_controllers,
+        rviz_node,
     ])
