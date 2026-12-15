@@ -1,0 +1,72 @@
+# Settings for localising the bot on the saved map (map_server + AMCL).
+# AMCL values are Nav2's defaults (nav2_bringup/params/nav2_params.yaml) except the lines
+# marked CHANGED.
+#
+# AMCL (Adaptive Monte Carlo Localisation) keeps a cloud of guesses ("particles") of where the
+# robot is on the map. Wheel odometry moves every guess; each LiDAR scan is compared with the
+# map, and guesses that fit the walls badly are dropped. The cloud shrinks onto the true pose,
+# and AMCL publishes the map -> odom transform that corrects the odometry drift.
+
+map_server:
+  ros__parameters:
+    # yaml_filename is set by localization.launch.py (launch argument "map")
+    topic_name: map
+    frame_id: map
+
+amcl:
+  ros__parameters:
+    # Frames and topic: must match the diff drive controller and the bridge
+    base_frame_id: "base_footprint"
+    odom_frame_id: "odom"
+    global_frame_id: "map"
+    scan_topic: scan
+    tf_broadcast: true
+    transform_tolerance: 1.0
+
+    # Start pose. The map was built from the spawn pose, so the robot starts at (0, 0, 0)
+    # on the map. CHANGED (default: no initial pose, set it by hand in RViz)
+    set_initial_pose: true
+    initial_pose:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+      yaw: 0.0
+
+    # LiDAR: same limits as bot_sensors.xacro. CHANGED (defaults 100.0 and -1.0)
+    laser_max_range: 10.0
+    laser_min_range: 0.12
+    laser_model_type: "likelihood_field"
+    max_beams: 60                     # use 60 of the 360 rays per update (faster, enough)
+    laser_likelihood_max_dist: 2.0
+    sigma_hit: 0.2
+    z_hit: 0.5
+    z_max: 0.05
+    z_rand: 0.5
+    z_short: 0.05
+    lambda_short: 0.1
+    do_beamskip: false
+    beam_skip_distance: 0.5
+    beam_skip_error_threshold: 0.9
+    beam_skip_threshold: 0.3
+
+    # Motion model: how much the odometry is trusted (0.2 = default noise)
+    robot_model_type: "nav2_amcl::DifferentialMotionModel"
+    alpha1: 0.2
+    alpha2: 0.2
+    alpha3: 0.2
+    alpha4: 0.2
+    alpha5: 0.2
+
+    # Particle filter
+    min_particles: 500
+    max_particles: 2000
+    pf_err: 0.05
+    pf_z: 0.99
+    resample_interval: 1
+    recovery_alpha_fast: 0.0
+    recovery_alpha_slow: 0.0
+
+    # Update after this much movement. CHANGED (0.25 m / 0.2 rad): small arena, correct more often
+    update_min_d: 0.1
+    update_min_a: 0.1
+    save_pose_rate: 0.5

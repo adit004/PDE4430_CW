@@ -3,7 +3,7 @@
 <package format="3">
   <name>bot_navigation</name>
   <version>0.0.0</version>
-  <description>Mapping (slam_toolbox) and, later, navigation for the bot</description>
+  <description>Mapping (slam_toolbox), localisation (AMCL) and, later, navigation for the bot</description>
   <maintainer email="adithyakrishnat.004@gmail.com">akt</maintainer>
   <license>MIT</license>
 
@@ -11,6 +11,9 @@
 
   <exec_depend>slam_toolbox</exec_depend>
   <exec_depend>nav2_map_server</exec_depend>
+  <exec_depend>nav2_amcl</exec_depend>
+  <exec_depend>nav2_lifecycle_manager</exec_depend>
+  <exec_depend>nav2_rviz_plugins</exec_depend>
   <exec_depend>rviz2</exec_depend>
   <exec_depend>bot_gazebo</exec_depend>
 
