@@ -1,0 +1,24 @@
+# object_detector settings (see bot_autonomy/object_detector.py for what each one does)
+object_detector:
+  ros__parameters:
+    map_frame: map
+    min_range: 0.15            # m
+    max_range: 5.0             # m
+    map_clearance: 0.15        # m, LiDAR points this close to a mapped wall/obstacle count as "map"
+    min_free_fraction: 0.6     # share of a segment's points that must be off the map
+    segment_gap: 0.12          # m
+    edge_jump: 0.10            # m, what is behind an object must be at least this much farther
+    min_points: 2
+    max_width: 0.70            # m, the large sphere is 0.54 m wide at the LiDAR height
+    match_distance: 0.40       # m
+    smoothing: 0.3
+    max_misses: 8
+    min_hits: 4
+    confirm_time: 1.5          # s
+    min_votes: 3
+    min_blob_area: 40          # pixels
+    bearing_tolerance: 0.08    # rad
+    range_tolerance: 0.5       # m
+    max_turn_rate: 0.35        # rad/s
+    tf_wait: 0.5               # s
+    image_period: 0.15         # s
