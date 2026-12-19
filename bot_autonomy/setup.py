@@ -20,11 +20,12 @@ setup(
     zip_safe=True,
     maintainer='akt',
     maintainer_email='adithyakrishnat.004@gmail.com',
-    description='Autonomy for the bot: finds the three objects with the LiDAR and camera',
+    description='Autonomy for the bot: finds the objects with the LiDAR and camera, and delivers them',
     license='MIT',
     entry_points={
         'console_scripts': [
             'object_detector = bot_autonomy.object_detector:main',
+            'mission = bot_autonomy.mission:main',
         ],
     },
 )

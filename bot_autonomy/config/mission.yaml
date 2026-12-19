@@ -1,0 +1,43 @@
+# mission settings (see bot_autonomy/mission.py for what each one does)
+mission:
+  ros__parameters:
+    objects: [small_sphere, cylinder, large_sphere]   # delivery order: large sphere last (README)
+    map_frame: map
+    base_frame: base_footprint
+    bay_inner_width: 1.0       # m, bay size from the world README, used to find the bay in the map
+    bay_inner_depth: 1.2       # m
+    bay_wall_thickness: 0.1    # m
+    stage_distance: 0.75       # m, nearest opening point: robot centre to object centre when the claw opens
+    open_max_distance: 1.5     # m, furthest opening point (further back when the object is near a pillar or wall)
+    swing_clearance: 0.85      # m, free radius for the claw to swing (opening at a staging point, folding after delivery)
+    approach_speed: 0.08       # m/s, creeping onto an object
+    push_speed: 0.12           # m/s, driving into and out of the bay
+    max_turn: 0.3              # rad/s, own turning limit
+    aim_tolerance: 0.05        # rad, face the object this closely before opening the claw
+    fresh_age: 1.0             # s, an object sighting younger than this counts as fresh
+    restage_distance: 0.25     # m, object further than this from the plan: plan again
+    nudge_distance: 0.12       # m, forward move after closing the claw, to test the grip
+    nudge_tolerance: 0.05      # m, a held object stays this close to where it was in the claw
+    lineup_distance: 0.70      # m, robot centre this far in front of the opening before driving in
+    in_depth: 0.35             # m, robot centre this far past the opening when it lets go
+    fold_extra: 1.0            # m, most extra reversing (past the lineup point) to find room to fold the claw
+    ball_stage_distance: 0.95  # m, large sphere centre to robot centre at a staging point
+    ball_contact: 0.45         # m, large sphere centre ahead of the robot centre while held
+    ball_entry: 0.7            # m, the route runs straight up the bay's centre line for at least this before the opening
+    ball_turn_radii: [1.0, 1.5]  # m, curve radii for the route (sphere held on curves down to 0.7 m in the hold test)
+    ball_in_depth: 0.52        # m, last push ends with the sphere centre this far past the opening (y = 2.10)
+    ball_done_depth: 0.40      # m, crossed off only if at least this far in (in-bay rule needs 0.37)
+    ball_speed: 0.10           # m/s, pushing the large sphere
+    ball_back: 0.6             # m, reverse after letting go of the sphere between pushes
+    claw_wait: 1.5             # s, time for the claw to move
+    find_turn: 0.3             # rad/s, turning between looks
+    find_step: 0.785           # rad, turn between looks (45 deg)
+    find_look: 1.5             # s, standing still to look
+    scout_range: 3.0           # m, floor a lookout point counts as seeing (camera + LiDAR)
+    scout_coverage: 0.95       # share of the arena floor the lookout points must see together
+    scout_max_points: 8        # most lookout points in one scouting tour
+    scout_settle: 2.0          # s, standing still so the LiDAR confirms what it sees
+    scout_look: 3.0            # s, camera pointed at a LiDAR object to name it
+    scout_name_range: 2.5      # m, a LiDAR object not named from this close is not an object
+    open_travel_speed: 0.12    # m/s, driving with the claw open
+    open_margin: 0.10          # m, open claw to walls and pillars on open-claw turns and drives

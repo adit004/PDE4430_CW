@@ -76,6 +76,12 @@ Visualization Manager:
       Enabled: true
       Topic:
         Value: /objects/markers
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Mission (bay found in map)
+      Enabled: true
+      Topic:
+        Value: /mission/markers
+        Durability Policy: Transient Local
     - Class: rviz_default_plugins/Image
       Name: Camera detections
       Enabled: true

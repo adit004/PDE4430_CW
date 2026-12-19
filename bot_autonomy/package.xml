@@ -3,7 +3,7 @@
 <package format="3">
   <name>bot_autonomy</name>
   <version>0.0.0</version>
-  <description>Autonomy for the bot: finds the three objects with the LiDAR and camera</description>
+  <description>Autonomy for the bot: finds the objects with the LiDAR and camera, and delivers them</description>
   <maintainer email="adithyakrishnat.004@gmail.com">akt</maintainer>
   <license>MIT</license>
 
@@ -12,6 +12,8 @@
   <depend>nav_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>visualization_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>nav2_msgs</depend>
   <depend>tf2_ros</depend>
   <depend>cv_bridge</depend>
   <exec_depend>rviz2</exec_depend>

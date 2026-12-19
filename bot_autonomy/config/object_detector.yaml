@@ -19,6 +19,6 @@ object_detector:
     min_blob_area: 40          # pixels
     bearing_tolerance: 0.08    # rad
     range_tolerance: 0.5       # m
-    max_turn_rate: 0.35        # rad/s
+    max_turn_rate: 0.15        # rad/s, no measurements while turning faster (AMCL heading lags)
     tf_wait: 0.5               # s
     image_period: 0.15         # s

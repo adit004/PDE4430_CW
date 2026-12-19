@@ -12,8 +12,13 @@ How it works:
      thresholds. Each blob gives a direction (bearing) and a rough distance (where the bottom
      of the blob meets the floor). The track in that direction gets a vote for that colour:
          blue -> large_sphere    red -> small_sphere    green -> cylinder
-  3. A track with enough votes for one colour is that object. Its last known position is
-     remembered and published, also while the robot is looking somewhere else.
+  3. A confirmed track without a name yet is published on /objects/unknown, so the mission
+     knows where to point the camera: the LiDAR sees all round, the camera only ahead.
+  4. A track with enough votes for one colour is that object. Its last known position is
+     remembered and published, also while the robot is looking somewhere else. The message's
+     time stamp says when the object was last seen by BOTH the LiDAR and the camera, so a
+     user can tell a fresh position from an old memory. A remembered position is kept until
+     the object is seen somewhere else; the mission checks the time stamp before acting on it.
 
 Scans and images wait in a short queue until TF has the robot's pose for their exact time
 stamp, and nothing is measured while the robot turns quickly: during fast turns the AMCL
@@ -26,9 +31,12 @@ Topics:
               /camera/image           sensor_msgs/Image
               /camera/camera_info     sensor_msgs/CameraInfo
               /map                    nav_msgs/OccupancyGrid (from map_server)
-  publishes   /objects/large_sphere   geometry_msgs/PointStamped  object centre, map frame
+  publishes   /objects/large_sphere   geometry_msgs/PointStamped  object centre, map frame,
+                                      stamped with the time it was last seen
               /objects/small_sphere   geometry_msgs/PointStamped
               /objects/cylinder       geometry_msgs/PointStamped
+              /objects/unknown        geometry_msgs/PoseArray  LiDAR objects not named yet (the
+                                      camera has not seen them): where the mission should look
               /objects/markers        visualization_msgs/MarkerArray  (for RViz)
               /objects/debug_image    sensor_msgs/Image  camera view with the blobs boxed
 """
@@ -37,7 +45,7 @@ import math
 
 import cv2
 from cv_bridge import CvBridge
-from geometry_msgs.msg import PointStamped
+from geometry_msgs.msg import Pose, PointStamped, PoseArray
 from nav_msgs.msg import OccupancyGrid
 import numpy as np
 import rclpy
@@ -99,14 +107,21 @@ class Track:
         self.hits = 1            # LiDAR segments matched to this track
         self.misses = 0          # scans in a row that looked straight through where it should be
         self.born = now          # seconds
+        self.last_lidar = now    # seconds: last LiDAR segment matched to this track
+        self.last_camera = 0.0   # seconds: last camera colour vote
         self.votes = {name: 0 for name in OBJECTS}
 
-    def update(self, x, y, alpha):
+    def update(self, x, y, alpha, now):
         """Blend in a new LiDAR measurement (alpha = weight of the new one)."""
         self.x += alpha * (x - self.x)
         self.y += alpha * (y - self.y)
         self.hits += 1
         self.misses = 0
+        self.last_lidar = now
+
+    def last_seen(self):
+        """Time (s) both sensors last saw it: the older of the LiDAR and camera times."""
+        return min(self.last_lidar, self.last_camera)
 
     def label(self, min_votes):
         """Object name if one colour clearly wins, otherwise None."""
@@ -141,7 +156,7 @@ class ObjectDetector(Node):
         self.min_blob_area = p('min_blob_area', 40).value    # pixels
         self.bearing_tolerance = p('bearing_tolerance', 0.08).value  # rad, blob-to-track direction gate
         self.range_tolerance = p('range_tolerance', 0.5).value  # m, blob-to-track distance gate
-        self.max_turn_rate = p('max_turn_rate', 0.35).value  # rad/s, no measurements when turning faster
+        self.max_turn_rate = p('max_turn_rate', 0.15).value  # rad/s, no measurements when turning faster
         self.tf_wait = p('tf_wait', 0.5).value               # s, how long a scan/image may wait for TF
         self.image_period = p('image_period', 0.15).value    # s, process at most this often
 
@@ -154,7 +169,7 @@ class ObjectDetector(Node):
         self.camera_matrix_inv = None
         self.tracks = []
         self.next_id = 0
-        self.memory = {}         # object name -> (x, y) last known position, map frame
+        self.memory = {}         # object name -> (x, y, last seen) last known position, map frame
         self.scan_queue = deque(maxlen=10)
         self.image_waiting = None
         self.last_image_time = 0.0
@@ -169,6 +184,7 @@ class ObjectDetector(Node):
 
         self.object_pubs = {name: self.create_publisher(PointStamped, f'objects/{name}', 10)
                             for name in OBJECTS}
+        self.unknown_pub = self.create_publisher(PoseArray, 'objects/unknown', 10)
         self.marker_pub = self.create_publisher(MarkerArray, 'objects/markers', 10)
         self.debug_pub = self.create_publisher(Image, 'objects/debug_image', 2)
         self.create_timer(0.03, self.process_waiting)
@@ -273,7 +289,7 @@ class ObjectDetector(Node):
             view /= max(np.linalg.norm(view), 1e-6)
             radius = min(max(width / 2.0, 0.05), 0.32)
             cx, cy = mean + view * radius * 2.0 / math.pi
-            self.associate(cx, cy, now)
+            self.associate(cx, cy, stamp_seconds(msg.header.stamp))
 
         self.look_through(ranges, valid, msg, sx, sy, syaw)
         self.tidy_tracks(now)
@@ -318,19 +334,26 @@ class ObjectDetector(Node):
             self.tracks.append(Track(self.next_id, x, y, now))
             self.next_id += 1
         else:
-            best.update(x, y, self.alpha)
+            best.update(x, y, self.alpha, now)
+
+    def sees_through(self, x, y, ranges, valid, msg, sx, sy, syaw):
+        """True/False: the scan passes (or does not pass) well beyond point (x, y).
+
+        None when the point is too close or too far to judge.
+        """
+        d = math.hypot(x - sx, y - sy)
+        if d < 0.3 or d > 3.0:
+            return None
+        n = len(ranges)
+        bearing = angle_diff(math.atan2(y - sy, x - sx), syaw)
+        i = int(round((bearing - msg.angle_min) / msg.angle_increment))
+        seen = [ranges[k % n] for k in range(i - 2, i + 3) if valid[k % n]]
+        return not seen or min(seen) > d + 0.35
 
     def look_through(self, ranges, valid, msg, sx, sy, syaw):
         """Count scans that see straight through a track (the object was moved away)."""
-        n = len(ranges)
         for t in self.tracks:
-            d = math.hypot(t.x - sx, t.y - sy)
-            if d < 0.3 or d > 3.0:
-                continue
-            bearing = angle_diff(math.atan2(t.y - sy, t.x - sx), syaw)
-            i = int(round((bearing - msg.angle_min) / msg.angle_increment))
-            seen = [ranges[k % n] for k in range(i - 2, i + 3) if valid[k % n]]
-            if not seen or min(seen) > d + 0.35:
+            if self.sees_through(t.x, t.y, ranges, valid, msg, sx, sy, syaw):
                 t.misses += 1
 
     def tidy_tracks(self, now):
@@ -412,6 +435,7 @@ class ObjectDetector(Node):
                                                 OBJECTS[name]['radius'])
                 if track is not None:
                     track.votes[name] += 1
+                    track.last_camera = stamp_seconds(msg.header.stamp)
                 if debug is not None:
                     colour = tuple(int(255 * c) for c in reversed(OBJECTS[name]['rgb']))
                     cv2.rectangle(debug, (int(x), int(y)), (int(x + w), int(y + h)), colour, 2)
@@ -457,13 +481,29 @@ class ObjectDetector(Node):
             if name is not None and (name not in best or t.votes[name] > best[name].votes[name]):
                 best[name] = t
         for name, t in best.items():
-            self.memory[name] = (t.x, t.y)
-        for name, (x, y) in self.memory.items():
+            self.memory[name] = (t.x, t.y, t.last_seen())
+        for name, (x, y, seen) in self.memory.items():
             msg = PointStamped()
             msg.header.frame_id = self.map_frame
-            msg.header.stamp = stamp
+            msg.header.stamp = Time(nanoseconds=int(seen * 1e9)).to_msg()
             msg.point.x, msg.point.y = x, y
             self.object_pubs[name].publish(msg)
+        # Confirmed LiDAR tracks without a name (and not where a named object is): something
+        # that is not in the map, but the camera has not said what it is yet.
+        named_ids = {t.id for t in best.values()}
+        unknown = PoseArray()
+        unknown.header.frame_id = self.map_frame
+        unknown.header.stamp = stamp
+        for t in self.tracks:
+            if t.hits < self.min_hits or t.id in named_ids or t.label(self.min_votes) is not None:
+                continue
+            if any(math.hypot(t.x - x, t.y - y) < 0.3 for x, y, _ in self.memory.values()):
+                continue
+            pose = Pose()
+            pose.position.x, pose.position.y = t.x, t.y
+            pose.orientation.w = 1.0
+            unknown.poses.append(pose)
+        self.unknown_pub.publish(unknown)
         self.marker_pub.publish(self.markers(stamp, best))
 
     def markers(self, stamp, best):
@@ -472,7 +512,7 @@ class ObjectDetector(Node):
         clear = Marker()
         clear.action = Marker.DELETEALL
         markers.markers.append(clear)
-        shown = [(name, x, y) for name, (x, y) in self.memory.items()]
+        shown = [(name, x, y) for name, (x, y, _) in self.memory.items()]
         named_ids = {t.id for t in best.values()}
         shown += [(None, t.x, t.y) for t in self.tracks
                   if t.hits >= self.min_hits and t.id not in named_ids]
