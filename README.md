@@ -14,7 +14,7 @@ At spawn the claw is folded and the whole robot is **0.42 m × 0.43 m**, inside 
 
 **Video (5 minutes, presentation and demonstration):** https://youtu.be/jOrOjRyjVC8
 
-**Full runtime video without editing** : 
+**Full runtime video without editing** : https://drive.google.com/file/d/1YvINPXmHESBDixLacXRsU1S3cwZuMjpT/view?usp=sharing
 
 ![The bot's claw modes, top view](docs/claw_modes.png)
 
