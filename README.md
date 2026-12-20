@@ -153,7 +153,7 @@ What to watch:
 | `ros2 topic echo /mission/checklist` | which objects are delivered |
 | terminal 3 | every step with its reason, and `total runtime: X min Y s` at the end |
 
-Other object layouts: start terminal 1 with `layout:=random seed:=372` (any seed). Do not run the
+Do not run the
 keyboard teleop at the same time as the mission: both drive the robot.
 
 ### Simulation only (world + robot + controllers + sensors)
